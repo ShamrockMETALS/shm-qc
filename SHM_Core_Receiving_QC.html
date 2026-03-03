@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shamrock Metals — Core Receiving QC</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --green: #1a5c2a; --green-dark: #0f3a1a; --green-light: #e8f2ea;
+    --ink: #1a1a1a; --mid: #5a5a5a; --rule: #d0d0d0;
+    --bg: #f4f2ee; --white: #ffffff; --red: #c0392b;
+    --pass: #1a5c2a; --pass-light: #e8f2ea; --fail: #c0392b; --fail-light: #fdf0ee;
+    --radius: 6px;
+  }
+  body { font-family: "Barlow", sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; padding: 32px 16px 64px; }
+  .page { max-width: 900px; margin: 0 auto; background: var(--white); border: 2px solid var(--green-dark); border-radius: 4px; overflow: hidden; box-shadow: 0 8px 32px rgba(0,0,0,0.12); }
+  .header { background: var(--green-dark); padding: 22px 36px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+  .header-logo img { height: 56px; width: auto; max-width: 340px; display: block; filter: brightness(0) invert(1); }
+  .header-right { text-align: right; flex-shrink: 0; }
+  .header-right .form-id { font-family: "Barlow Condensed", sans-serif; font-size: 12px; color: rgba(255,255,255,0.5); letter-spacing: 2px; text-transform: uppercase; }
+  .header-right .form-title { font-family: "Barlow Condensed", sans-serif; font-size: 18px; font-weight: 700; color: rgba(255,255,255,0.9); letter-spacing: 0.5px; text-transform: uppercase; margin-top: 3px; }
+  .header-right .date-display { font-size: 13px; color: rgba(255,255,255,0.6); margin-top: 4px; }
+  .accent-bar { height: 4px; background: var(--green); }
+  .section { padding: 26px 36px; border-bottom: 1px solid var(--rule); }
+  .section-label { font-family: "Barlow Condensed", sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--ink); margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+  .section-label::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+  .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .span-2 { grid-column: span 2; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--mid); }
+  .field input[type="text"], .field input[type="number"], .field input[type="date"], .field textarea {
+    width: 100%; padding: 9px 13px; border: 1.5px solid var(--rule); border-radius: var(--radius);
+    font-family: "Barlow", sans-serif; font-size: 15px; color: var(--ink); background: var(--white);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .field input:focus, .field textarea:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgba(26,92,42,0.1); }
+  .field textarea { resize: vertical; min-height: 68px; line-height: 1.5; }
+  .field textarea::placeholder, .field input::placeholder { color: #b8b8b8; font-style: italic; font-size: 13px; }
+  .qty-result { font-size: 13px; font-weight: 700; padding: 8px 14px; border-radius: var(--radius); display: inline-block; }
+  .qty-result.match { color: var(--pass); background: var(--pass-light); }
+  .qty-result.mismatch { color: var(--fail); background: var(--fail-light); }
+  .pf-group { display: flex; gap: 10px; }
+  .pf-btn { flex: 1; padding: 11px 8px; border: 2px solid var(--rule); border-radius: var(--radius); background: var(--white); font-family: "Barlow Condensed", sans-serif; font-size: 16px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; transition: all 0.15s; color: var(--mid); }
+  .pf-btn.pass-btn:hover, .pf-btn.pass-btn.active { border-color: var(--pass); background: var(--pass-light); color: var(--pass); }
+  .pf-btn.fail-btn:hover, .pf-btn.fail-btn.active { border-color: var(--fail); background: var(--fail-light); color: var(--fail); }
+  .pf-btn.pass-btn.active { box-shadow: 0 0 0 2px rgba(26,92,42,0.18); }
+  .pf-btn.fail-btn.active { box-shadow: 0 0 0 2px rgba(192,57,43,0.18); }
+  .inspect-cards { display: flex; flex-direction: column; gap: 14px; }
+  .inspect-card { background: #fafaf8; border: 1.5px solid var(--rule); border-radius: var(--radius); padding: 16px 18px; display: flex; flex-direction: column; gap: 11px; }
+  .card-title { font-family: "Barlow Condensed", sans-serif; font-size: 15px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--ink); }
+  .damage-tag { display: flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1.5px solid var(--rule); border-radius: 20px; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; background: var(--white); }
+  .damage-tag:hover { border-color: var(--ink); }
+  .damage-tag input { accent-color: var(--fail); }
+  .damage-tag:has(input:checked) { border-color: var(--fail); background: var(--fail-light); color: var(--fail); font-weight: 600; }
+  .disposition-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-top: 4px; }
+  .disp-btn { padding: 10px 8px; border: 2px solid var(--rule); border-radius: var(--radius); background: var(--white); font-family: "Barlow Condensed", sans-serif; font-size: 14px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; transition: all 0.15s; color: var(--mid); }
+  .disp-btn.accept.active { border-color: var(--pass); background: var(--pass-light); color: var(--pass); box-shadow: 0 0 0 2px rgba(26,92,42,0.18); }
+  .disp-btn.reject.active { border-color: var(--fail); background: var(--fail-light); color: var(--fail); box-shadow: 0 0 0 2px rgba(192,57,43,0.18); }
+  .disp-btn.hold.active { border-color: #b8932a; background: #f5edd8; color: #7a5e10; box-shadow: 0 0 0 2px rgba(184,147,42,0.18); }
+  .drop-zone { border: 2.5px dashed var(--rule); border-radius: var(--radius); padding: 32px 24px; text-align: center; cursor: pointer; transition: all 0.2s; background: #fafaf8; position: relative; }
+  .drop-zone:hover, .drop-zone.drag-over { border-color: var(--green); background: var(--green-light); }
+  .drop-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .drop-icon { font-size: 32px; margin-bottom: 8px; }
+  .drop-zone p.primary { font-weight: 600; font-size: 15px; color: var(--ink); }
+  .drop-zone p.secondary { font-size: 12px; color: var(--mid); margin-top: 4px; }
+  .photo-preview { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .photo-thumb { position: relative; width: 88px; height: 88px; border-radius: 4px; overflow: hidden; border: 2px solid var(--rule); }
+  .photo-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .photo-thumb .remove-photo { position: absolute; top: 3px; right: 3px; background: rgba(0,0,0,0.6); color: white; border: none; border-radius: 50%; width: 20px; height: 20px; font-size: 11px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+  .photo-thumb .remove-photo:hover { background: var(--red); }
+  .sig-section { background: var(--green-light); padding: 26px 36px; border-top: 2px solid var(--green-dark); }
+  .sig-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .sig-block { display: flex; flex-direction: column; gap: 6px; }
+  .sig-role { font-family: "Barlow Condensed", sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--green-dark); margin-bottom: 2px; }
+  .sig-canvas-wrap { border: 2px solid var(--green-dark); border-radius: var(--radius); background: var(--white); overflow: hidden; }
+  canvas.sig-canvas { display: block; width: 100%; height: 96px; cursor: crosshair; touch-action: none; }
+  .sig-controls { display: flex; align-items: center; margin-top: 6px; gap: 8px; }
+  .sig-name-input { flex: 1; padding: 8px 12px; border: 1.5px solid var(--rule); border-radius: var(--radius); font-family: "Barlow", sans-serif; font-size: 14px; }
+  .sig-name-input:focus { outline: none; border-color: var(--green); }
+  .clear-sig { padding: 8px 12px; background: none; border: 1.5px solid var(--rule); border-radius: var(--radius); font-size: 12px; font-weight: 600; color: var(--mid); cursor: pointer; white-space: nowrap; }
+  .clear-sig:hover { border-color: var(--red); color: var(--red); }
+  .footer-actions { padding: 20px 36px; display: flex; gap: 12px; justify-content: flex-end; border-top: 1px solid var(--rule); background: #fafaf8; }
+  .btn-print { padding: 11px 22px; background: none; border: 2px solid var(--green); border-radius: var(--radius); font-family: "Barlow Condensed", sans-serif; font-size: 15px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--green); cursor: pointer; }
+  .btn-print:hover { background: var(--green-light); }
+  .btn-submit { padding: 11px 28px; background: var(--green-dark); border: 2px solid var(--green-dark); border-radius: var(--radius); font-family: "Barlow Condensed", sans-serif; font-size: 15px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--white); cursor: pointer; }
+  .btn-submit:hover { background: var(--green); border-color: var(--green); }
+  .btn-submit:disabled { background: #999; border-color: #999; cursor: not-allowed; }
+
+  /* STATUS STATES */
+  .status-banner { display: none; padding: 16px 36px; font-weight: 600; font-size: 14px; text-align: center; }
+  .status-banner.submitting { display: block; background: #fff8e8; border-top: 2px solid #b8932a; color: #7a5e10; }
+  .status-banner.success { display: block; background: var(--pass-light); border-top: 2px solid var(--pass); color: var(--pass); }
+  .status-banner.error { display: block; background: var(--fail-light); border-top: 2px solid var(--fail); color: var(--fail); }
+
+  /* AUTH NOTICE */
+  .auth-notice { margin: 0 36px 20px; padding: 12px 16px; background: #fff8e8; border: 1.5px solid #b8932a; border-radius: var(--radius); font-size: 13px; color: #7a5e10; display: none; }
+  .auth-notice.show { display: block; }
+
+  @media (max-width: 620px) {
+    .field-grid, .sig-grid, .disposition-grid { grid-template-columns: 1fr; }
+    .span-2 { grid-column: span 1; }
+    .header { flex-direction: column; align-items: flex-start; gap: 12px; }
+    .section, .sig-section { padding: 18px 16px; }
+    .footer-actions { flex-direction: column; }
+  }
+  @media print {
+    body { background: white; padding: 0; }
+    .page { box-shadow: none; border: 1px solid #ccc; }
+    .footer-actions { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header">
+    <div class="header-logo">
+      <img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiPz4KPHN2ZyBpZD0iTGF5ZXJfMSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB2ZXJzaW9uPSIxLjEiIHZpZXdCb3g9IjAgMCAxMDIgMTciPgogIDwhLS0gR2VuZXJhdG9yOiBBZG9iZSBJbGx1c3RyYXRvciAzMC4xLjAsIFNWRyBFeHBvcnQgUGx1Zy1JbiAuIFNWRyBWZXJzaW9uOiAyLjEuMSBCdWlsZCAxMzYpICAtLT4KICA8ZGVmcz4KICAgIDxzdHlsZT4KICAgICAgLnN0MCB7CiAgICAgICAgZmlsbDogIzIzMWYyMDsKICAgICAgfQogICAgPC9zdHlsZT4KICA8L2RlZnM+CiAgPHBhdGggY2xhc3M9InN0MCIgZD0iTTUuMDIsMTMuOTVjLTIuMDgsMC0zLjU5LS42Ny00LjAyLTIuNTdsLjQzLS4wNmMuNDEsMS43NiwyLjA2LDIuMjMsMy41OSwyLjIzczMuMjQtLjgsMy4yNC0yLjZjMC0zLjcyLTYuODgtMS42Mi02Ljg4LTUuMzUsMC0xLjc5LDEuNjItMi41NywzLjMtMi41N3MyLjgzLjU0LDMuNTUsMS45M2wtLjM4LjE3Yy0uNjctMS4yNy0xLjc3LTEuNjctMy4xNy0xLjY3LTEuMjUsMC0yLjg4LjQ3LTIuODgsMi4xNCwwLDMuMjcsNi44OCwxLjI1LDYuODgsNS4zNSwwLDEuOTYtMS43NywzLTMuNjcsM1oiLz4KICA8cGF0aCBjbGFzcz0ic3QwIiBkPSJNMTYuMTYsMTMuODFoLS4zOHYtNC4yMWMwLTEuNjUtLjU1LTIuODYtMi41NC0yLjg2LTEuMDcsMC0yLjM5LjgtMi4zOSwxLjk3djUuMDloLS40VjMuMTRoLjR2NC41OWMuNjQtMS4wMiwxLjU2LTEuMzYsMi4zOS0xLjM2LDIuMTEsMCwyLjkyLDEuMjcsMi45MiwzLjI0djQuMjFaIi8+CiAgPHBhdGggY2xhc3M9InN0MCIgZD0iTTIzLjExLDEzLjg5bC0uMjMtLjk2Yy0uODkuNzYtMS41OSwxLjA0LTIuNTUsMS4wNC0xLjQ0LDAtMi41Ny0uNzItMi41Ny0yLjE0LDAtMS4zMywxLjEyLTIuMDYsMi40My0yLjA2aDEuMTVjLjQ2LDAsMS4wNCwwLDEuNS0uNDl2LS44N2MwLTEuMDctMS4xNS0xLjY3LTIuMDMtMS42N3MtMS44NS4zMi0yLjIzLDEuMjRsLS4zNy0uMTJjLjQ3LTEuMDcsMS4zOS0xLjUsMi42NS0xLjUsMS4xOCwwLDIuMzkuODEsMi4zOSwydjQuMzZsLjIxLDEuMDktLjM0LjA5Wk0yMi44NCw5Ljc2Yy0uNjYuMzUtLjg2LjM3LTEuMy4zN2gtMS4zNWMtLjk5LDAtMi4wMi41LTIuMDIsMS43czEuMSwxLjc2LDIuMTYsMS43NiwxLjc0LS4zNSwyLjUxLTEuMTJ2LTIuNzFaIi8+CiAgPHBhdGggY2xhc3M9InN0MCIgZD0iTTM0LjY3LDEzLjgxdi00LjE2YzAtMS40NS0uMzItMi44OS0yLjE5LTIuODlzLTIuMTYsMS41NC0yLjE2LDIuODl2NC4xNmgtLjM4di00LjE2YzAtMS40NS0uMzUtMi44OS0yLjIyLTIuODktLjk2LDAtMi4wOC43My0yLjA4LDEuODd2NS4xOGgtLjM4di03LjMxaC4zOHYxLjE4Yy41Ny0xLjAyLDEuNDctMS4zLDIuMTMtMS4zLDEuMDYsMCwxLjg1LjM4LDIuMzcsMS43My40MS0xLjI0LDEuMzItMS43MywyLjM0LTEuNzMsMS45NywwLDIuNTcsMS40MSwyLjU3LDMuMjd2NC4xNmgtLjM4WiIvPgogIDxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik00MC45NSw2Ljk5Yy0uMzItLjExLS42OS0uMi0xLjA0LS4yLTEuMjQsMC0yLjQ1LjkzLTIuNDUsMi4xdjQuOTJoLS40MXYtNy4zMWguNDF2MS4zNWMuNjctMS4yMSwxLjctMS40NCwyLjQ1LTEuNDQuNDMsMCwuODYuMDYsMS4yNS4ybC0uMjEuMzhaIi8+CiAgPHBhdGggY2xhc3M9InN0MCIgZD0iTTQ0Ljk4LDEzLjk1Yy0yLjM0LDAtMy4wNi0xLjY1LTMuMDYtMy43OHMuNzItMy43OSwzLjA2LTMuNzksMy4wNCwxLjY1LDMuMDQsMy43OS0uNzIsMy43OC0zLjA0LDMuNzhaTTQ0Ljk4LDYuNzZjLTIuMjUsMC0yLjY1LDEuNjgtMi42NSwzLjQxcy40LDMuNCwyLjYzLDMuNCwyLjY2LTEuNjgsMi42Ni0zLjQtLjQxLTMuNDEtMi42NS0zLjQxWiIvPgogIDxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik01Mi42NywxMy45NGMtMi4yMywwLTMuMjctMS42Ny0zLjI3LTMuNzhzMS4wNC0zLjc5LDMuMjctMy43OWMxLjA0LDAsMS42NS4yOSwyLjM0Ljk5bC0uMjkuMjRjLS41Ny0uNi0xLjEzLS45LTIuMDUtLjktMi4xNiwwLTIuODMsMS43My0yLjgzLDMuNDZzLjY3LDMuNDQsMi44MywzLjQ0Yy45MiwwLDEuNDgtLjMxLDIuMDUtLjlsLjI5LjI2Yy0uNjkuNy0xLjMuOTgtMi4zNC45OFoiLz4KICA8cGF0aCBjbGFzcz0ic3QwIiBkPSJNNTYuODUsMTMuODFWMy4xNGguNHYxMC42N2gtLjRaTTYxLjE5LDEzLjgxbC0zLjg0LTMuODgsMy4yOS0zLjQzaC40OWwtMy4yNiwzLjQsMy44NywzLjkyaC0uNTVaIi8+CiAgPHBhdGggY2xhc3M9InN0MCIgZD0iTTcxLjIxLDEzLjgxVjUuMjJsLTMuMTgsOC41OWgtLjc4bC0zLjE3LTguNTZ2OC41NmgtLjc4VjMuMTRoLjc4bDMuNTYsOS42LDMuNTYtOS42aC43OHYxMC42N2gtLjc4WiIvPgogIDxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik03OS43NCwxMC4zNmgtNS4xNWMuMDMsMS43LjYzLDIuODYsMi41MSwyLjg2Ljg0LDAsMS40Mi0uMjEsMS44OC0uODFsLjU4LjQ2Yy0uNi43OC0xLjM4LDEuMDktMi40NiwxLjA5LTIuNDIsMC0zLjI3LTEuNTgtMy4yNy0zLjc2LDAtMi4wNi44LTMuNzgsMy4xMi0zLjc4LDIsMCwyLjgsMS41MywyLjgsMy4zM3YuNjFaTTc2Ljk0LDcuMTVjLTEuNTgsMC0yLjI1LDEuMDEtMi4zNCwyLjQ4aDQuMzljLS4wMi0xLjM1LS41Mi0yLjQ4LTIuMDUtMi40OFoiLz4KICA8cGF0aCBjbGFzcz0ic3QwIiBkPSJNODIuNjgsNy4wOXY1LjAyYzAsLjg0LjIzLjk4LDEuMDEuOTh2LjczaC0uMjhjLTEuMDYsMC0xLjQ3LS43NS0xLjQ3LTEuNzF2LTUuMDJoLTEuMDZ2LS41OGgxLjA2di0yLjI2aC43M3YyLjI2aDEuMjF2LjU4aC0xLjIxWiIvPgogIDxwYXRoIGNsYXNzPSJzdDAiIGQ9Ik05MC4zNCwxMy45NGwtLjI5LS43M2MtLjY3LjU0LTEuMjUuNzYtMi4yLjc2LTEuNDEsMC0yLjU4LS43My0yLjU4LTIuMjIsMC0xLjQxLDEuMTgtMi4xNCwyLjQ2LTIuMTRoMS4wN2MuNDQsMCwuOS0uMDIsMS4yMi0uMzd2LS43YzAtLjg2LS45My0xLjM5LTEuNzEtMS4zOS0uODYsMC0xLjcxLjM0LTEuOTksMS4yMWwtLjctLjIxYy40Ni0xLjI1LDEuNDQtMS43MywyLjcyLTEuNzMsMS4xNiwwLDIuNDIuODMsMi40MiwyLjA4djQuNTRsLjI2LjctLjY3LjJaTTkwLjAyLDEwLjA4Yy0uMzguMjEtLjYxLjIzLTEuMDQuMjNoLTEuMjVjLS44OSwwLTEuNzEuNDYtMS43MSwxLjQ0cy44OSwxLjQ4LDEuODQsMS40OCwxLjUzLS4zMSwyLjE3LS45NnYtMi4xOVoiLz4KICA8cGF0aCBjbGFzcz0ic3QwIiBkPSJNOTIuNzcsMTIuMVYzLjE0aC43M3Y4Ljk2YzAsLjU0LjExLjk4LjczLjk4di43M2MtMS4wNiwwLTEuNDctLjc1LTEuNDctMS43MVoiLz4KICA8cGF0aCBjbGFzcz0ic3QwIiBkPSJNOTguMzIsMTMuOTVjLTEuMzksMC0yLjY2LS41Ny0yLjk0LTIuMDZsLjcyLS4xMmMuMjEsMS4xMiwxLjIxLDEuNDUsMi4yMiwxLjQ1Ljg5LDAsMS45NC0uNDMsMS45NC0xLjQ1LDAtMi4xNi00LjYtLjgzLTQuNi0zLjQ5LDAtMS4zNiwxLjI3LTEuODgsMi40My0xLjg4czIuMS4zNywyLjYzLDEuNDdsLS42Ni4zMmMtLjQxLS44NC0xLjA5LTEuMDYtMS45Ny0xLjA2LS43MywwLTEuNy4yMy0xLjcsMS4xNSwwLDEuODQsNC42LjYzLDQuNiwzLjQ5LDAsMS40NS0xLjM2LDIuMTktMi42OCwyLjE5WiIvPgo8L3N2Zz4=" alt="Shamrock Metals">
+    </div>
+    <div class="header-right">
+      <div class="form-id">SHM-QC-CORE</div>
+      <div class="form-title">Core Receiving QC</div>
+      <div class="date-display" id="dateDisplay"></div>
+    </div>
+  </div>
+  <div class="accent-bar"></div>
+
+  <!-- AUTH NOTICE -->
+  <div class="auth-notice" id="authNotice">
+    <strong>Sign-in required:</strong> You must be signed into your Microsoft 365 account in this browser to submit to SharePoint.
+    <a href="https://grieder.sharepoint.com" target="_blank" style="color:#7a5e10;font-weight:700;">Sign in here</a>, then return to this form.
+  </div>
+
+  <!-- JOB INFORMATION -->
+  <div class="section">
+    <div class="section-label">Job Information</div>
+    <div class="field-grid">
+      <div class="field span-2">
+        <label>Job Description</label>
+        <input type="text" id="jobDesc" placeholder="e.g. Storefront cladding — Tower 1 Lobby">
+      </div>
+      <div class="field">
+        <label>Work Order #</label>
+        <input type="text" id="workOrder" placeholder="e.g. WO-2026-0412">
+      </div>
+      <div class="field">
+        <label>Date Received</label>
+        <input type="date" id="dateReceived">
+      </div>
+      <div class="field">
+        <label>Supplier / Vendor</label>
+        <input type="text" id="supplier" placeholder="Supplier name">
+      </div>
+      <div class="field">
+        <label>Received By</label>
+        <input type="text" id="receivedBy" placeholder="Name of person receiving shipment">
+      </div>
+    </div>
+  </div>
+
+  <!-- QUANTITY -->
+  <div class="section">
+    <div class="section-label">Quantity Verification</div>
+    <div class="field-grid">
+      <div class="field">
+        <label>Qty on Packing Slip / PO</label>
+        <input type="number" id="qtyExpected" placeholder="0" min="0" oninput="checkQty()">
+      </div>
+      <div class="field">
+        <label>Qty Physically Counted</label>
+        <input type="number" id="qtyCounted" placeholder="0" min="0" oninput="checkQty()">
+      </div>
+      <div id="qtyResultField" style="display:none;" class="span-2">
+        <div id="qtyResult" class="qty-result"></div>
+      </div>
+      <div class="field span-2">
+        <label>Qty Notes</label>
+        <textarea id="qtyNotes" placeholder="Short count, over-shipment, mixed pieces — be specific."></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSPECTION -->
+  <div class="section">
+    <div class="section-label">Inspection Checklist</div>
+    <div class="inspect-cards">
+
+      <div class="inspect-card">
+        <div class="card-title">Do the cores match the drawings?</div>
+        <div class="pf-group">
+          <button class="pf-btn pass-btn" onclick="togglePF(this,'drawMatch','PASS')">&#10003; Pass</button>
+          <button class="pf-btn fail-btn" onclick="togglePF(this,'drawMatch','FAIL')">&#10007; Fail</button>
+        </div>
+        <input type="hidden" id="drawMatch" value="">
+        <div class="field">
+          <label>Notes</label>
+          <textarea id="drawMatchNotes" placeholder="Dimensions off, wrong profile, correct as drawn, etc."></textarea>
+        </div>
+      </div>
+
+      <div class="inspect-card">
+        <div class="card-title">Are any cores damaged?</div>
+        <div class="pf-group">
+          <button class="pf-btn pass-btn" onclick="togglePF(this,'damageCheck','PASS')">&#10003; No Damage</button>
+          <button class="pf-btn fail-btn" onclick="togglePF(this,'damageCheck','FAIL')">&#10007; Damage Found</button>
+        </div>
+        <input type="hidden" id="damageCheck" value="">
+        <div class="field">
+          <label>Damage Type (select all that apply)</label>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:2px;">
+            <label class="damage-tag"><input type="checkbox" value="Dents/Dings"> Dents / Dings</label>
+            <label class="damage-tag"><input type="checkbox" value="Crushed Corners"> Crushed Corners</label>
+            <label class="damage-tag"><input type="checkbox" value="Delamination"> Delamination</label>
+            <label class="damage-tag"><input type="checkbox" value="Surface Defects"> Surface Defects</label>
+            <label class="damage-tag"><input type="checkbox" value="Transit Damage"> Transit Damage</label>
+            <label class="damage-tag"><input type="checkbox" value="Wrong Material"> Wrong Material</label>
+            <label class="damage-tag"><input type="checkbox" value="Wrong Size"> Wrong Size</label>
+            <label class="damage-tag"><input type="checkbox" value="Other"> Other</label>
+          </div>
+        </div>
+        <div class="field">
+          <label>Damage Notes</label>
+          <textarea id="damageNotes" placeholder="Describe location, severity, and quantity of damaged pieces."></textarea>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- DISPOSITION -->
+  <div class="section">
+    <div class="section-label">Disposition</div>
+    <div class="field-grid">
+      <div class="field span-2">
+        <label>Final Decision on This Shipment</label>
+        <div class="disposition-grid">
+          <button class="disp-btn accept" onclick="toggleDisp(this,'Accept')">&#10003; Accept</button>
+          <button class="disp-btn reject" onclick="toggleDisp(this,'Reject')">&#10007; Reject</button>
+          <button class="disp-btn hold" onclick="toggleDisp(this,'Hold for Review')">&#9654; Hold for Review</button>
+        </div>
+        <input type="hidden" id="dispositionVal" value="">
+      </div>
+      <div class="field span-2" id="supplierNotifyRow" style="display:none;">
+        <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;color:var(--fail);">
+          <input type="checkbox" id="notifySupplier" style="width:18px;height:18px;cursor:pointer;">
+          Flag for supplier claim / notification
+        </label>
+      </div>
+      <div class="field span-2">
+        <label>Disposition Notes</label>
+        <textarea id="dispositionNotes" placeholder="Reason for rejection or hold. Steps required before acceptance."></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- GENERAL NOTES -->
+  <div class="section">
+    <div class="section-label">General Notes</div>
+    <div class="field">
+      <label>Additional Observations</label>
+      <textarea id="generalNotes" style="min-height:84px;" placeholder="Anything else worth documenting. If in doubt, write it down."></textarea>
+    </div>
+  </div>
+
+  <!-- PHOTOS -->
+  <div class="section">
+    <div class="section-label">Photo Documentation</div>
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="photoInput" multiple accept="image/*" onchange="handlePhotos(this.files)">
+      <div class="drop-icon">&#128247;</div>
+      <p class="primary">Tap here to add photos</p>
+      <p class="secondary">Or drag and drop images into this area &nbsp;|&nbsp; JPG, PNG accepted</p>
+    </div>
+    <div class="photo-preview" id="photoPreview"></div>
+  </div>
+
+  <!-- SIGNATURES -->
+  <div class="sig-section">
+    <div class="section-label" style="margin-bottom:20px;">Signatures</div>
+    <div class="sig-grid">
+      <div class="sig-block">
+        <div class="sig-role">Initial QC Inspector</div>
+        <div class="sig-canvas-wrap">
+          <canvas class="sig-canvas" id="sigCanvas1" width="400" height="96"></canvas>
+        </div>
+        <div class="sig-controls">
+          <input class="sig-name-input" type="text" id="sigName1" placeholder="Print name">
+          <button class="clear-sig" onclick="clearSig('sigCanvas1')">Clear</button>
+        </div>
+      </div>
+      <div class="sig-block">
+        <div class="sig-role">Department Lead QC</div>
+        <div class="sig-canvas-wrap">
+          <canvas class="sig-canvas" id="sigCanvas2" width="400" height="96"></canvas>
+        </div>
+        <div class="sig-controls">
+          <input class="sig-name-input" type="text" id="sigName2" placeholder="Print name">
+          <button class="clear-sig" onclick="clearSig('sigCanvas2')">Clear</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer-actions">
+    <button class="btn-print" onclick="window.print()">&#128438; Print / Save PDF</button>
+    <button class="btn-submit" id="submitBtn" onclick="submitForm()">&#10003; Submit QC Record</button>
+  </div>
+
+  <div class="status-banner" id="statusBanner"></div>
+
+</div>
+
+<script>
+  // ── CONFIG ──────────────────────────────────────────────────────────────────
+  const SHAREPOINT_SITE = "https://grieder.sharepoint.com/sites/SHMPreCon";
+  const LIST_NAME       = "Core Receiving QC";
+  const LIBRARY_NAME    = "Core QC Photos";  // Document library for photos — create this in SharePoint
+  // ────────────────────────────────────────────────────────────────────────────
+
+  document.getElementById("dateDisplay").textContent = new Date().toLocaleDateString("en-US", { weekday: "short", year: "numeric", month: "long", day: "numeric" });
+  document.getElementById("dateReceived").valueAsDate = new Date();
+
+  function togglePF(btn, fieldId, val) {
+    btn.closest(".pf-group").querySelectorAll(".pf-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById(fieldId).value = val;
+  }
+
+  function toggleDisp(btn, type) {
+    document.querySelectorAll(".disp-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById("dispositionVal").value = type;
+    document.getElementById("supplierNotifyRow").style.display = (type === "Reject" || type === "Hold for Review") ? "block" : "none";
+  }
+
+  function checkQty() {
+    const exp = parseInt(document.getElementById("qtyExpected").value) || 0;
+    const cnt = parseInt(document.getElementById("qtyCounted").value) || 0;
+    const rf = document.getElementById("qtyResultField");
+    const r  = document.getElementById("qtyResult");
+    if (exp > 0 || cnt > 0) {
+      rf.style.display = "block";
+      if (exp === cnt) { r.className = "qty-result match"; r.textContent = "✓ Quantities match"; }
+      else { const diff = cnt - exp; r.className = "qty-result mismatch"; r.textContent = "✗ Mismatch: " + (diff > 0 ? "+" : "") + diff + " from expected"; }
+    } else { rf.style.display = "none"; }
+  }
+
+  // ── PHOTOS ──────────────────────────────────────────────────────────────────
+  const photoFiles = [];
+  function handlePhotos(files) {
+    Array.from(files).forEach(file => {
+      if (!file.type.startsWith("image/")) return;
+      const reader = new FileReader();
+      reader.onload = e => { photoFiles.push({ name: file.name, src: e.target.result, file: file }); renderPhotos(); };
+      reader.readAsDataURL(file);
+    });
+  }
+  function renderPhotos() {
+    const preview = document.getElementById("photoPreview");
+    preview.innerHTML = "";
+    photoFiles.forEach((f, i) => {
+      const wrap = document.createElement("div"); wrap.className = "photo-thumb";
+      const img  = document.createElement("img");  img.src = f.src; img.alt = f.name;
+      const btn  = document.createElement("button"); btn.className = "remove-photo"; btn.innerHTML = "✕";
+      btn.onclick = () => { photoFiles.splice(i, 1); renderPhotos(); };
+      wrap.appendChild(img); wrap.appendChild(btn); preview.appendChild(wrap);
+    });
+  }
+  const dz = document.getElementById("dropZone");
+  dz.addEventListener("dragover",  e => { e.preventDefault(); dz.classList.add("drag-over"); });
+  dz.addEventListener("dragleave", () => dz.classList.remove("drag-over"));
+  dz.addEventListener("drop",      e => { e.preventDefault(); dz.classList.remove("drag-over"); handlePhotos(e.dataTransfer.files); });
+
+  // ── SIGNATURES ──────────────────────────────────────────────────────────────
+  function initSigPad(id) {
+    const canvas = document.getElementById(id);
+    const ctx = canvas.getContext("2d");
+    let drawing = false, lastX = 0, lastY = 0;
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const sx = canvas.width / rect.width, sy = canvas.height / rect.height;
+      if (e.touches) return { x: (e.touches[0].clientX - rect.left) * sx, y: (e.touches[0].clientY - rect.top) * sy };
+      return { x: (e.clientX - rect.left) * sx, y: (e.clientY - rect.top) * sy };
+    }
+    canvas.addEventListener("mousedown",  e => { drawing = true; const p = getPos(e); lastX = p.x; lastY = p.y; });
+    canvas.addEventListener("mouseup",    () => { drawing = false; ctx.beginPath(); });
+    canvas.addEventListener("mouseleave", () => { drawing = false; ctx.beginPath(); });
+    canvas.addEventListener("mousemove",  e => {
+      if (!drawing) return; const p = getPos(e);
+      ctx.beginPath(); ctx.moveTo(lastX, lastY); ctx.lineTo(p.x, p.y);
+      ctx.strokeStyle = "#1a1a1a"; ctx.lineWidth = 2; ctx.lineCap = "round"; ctx.stroke();
+      lastX = p.x; lastY = p.y;
+    });
+    canvas.addEventListener("touchstart", e => { e.preventDefault(); drawing = true; const p = getPos(e); lastX = p.x; lastY = p.y; }, { passive: false });
+    canvas.addEventListener("touchend",   () => { drawing = false; ctx.beginPath(); });
+    canvas.addEventListener("touchmove",  e => {
+      if (!drawing) return; e.preventDefault(); const p = getPos(e);
+      ctx.beginPath(); ctx.moveTo(lastX, lastY); ctx.lineTo(p.x, p.y);
+      ctx.strokeStyle = "#1a1a1a"; ctx.lineWidth = 2; ctx.lineCap = "round"; ctx.stroke();
+      lastX = p.x; lastY = p.y;
+    }, { passive: false });
+  }
+  function clearSig(id) { const c = document.getElementById(id); c.getContext("2d").clearRect(0, 0, c.width, c.height); }
+  initSigPad("sigCanvas1");
+  initSigPad("sigCanvas2");
+
+  // ── SHAREPOINT SUBMIT ────────────────────────────────────────────────────────
+  function showStatus(type, msg) {
+    const el = document.getElementById("statusBanner");
+    el.className = "status-banner " + type;
+    el.textContent = msg;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+
+  async function getRequestDigest() {
+    const resp = await fetch(SHAREPOINT_SITE + "/_api/contextinfo", {
+      method: "POST",
+      headers: { "Accept": "application/json;odata=verbose" },
+      credentials: "include"
+    });
+    if (!resp.ok) throw new Error("auth");
+    const data = await resp.json();
+    return data.d.GetContextWebInformation.FormDigestValue;
+  }
+
+  async function uploadPhoto(digest, recordId, file) {
+    const arrayBuffer = await file.arrayBuffer();
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const folderName = "QC-" + recordId;
+    // Ensure folder exists
+    await fetch(SHAREPOINT_SITE + "/_api/web/lists/getbytitle('" + LIBRARY_NAME + "')/rootfolder/folders", {
+      method: "POST",
+      headers: { "Accept": "application/json;odata=verbose", "Content-Type": "application/json;odata=verbose", "X-RequestDigest": digest },
+      credentials: "include",
+      body: JSON.stringify({ "__metadata": { "type": "SP.Folder" }, "ServerRelativeUrl": "/sites/SHMPreCon/" + LIBRARY_NAME + "/" + folderName })
+    });
+    // Upload file
+    await fetch(SHAREPOINT_SITE + "/_api/web/GetFolderByServerRelativeUrl('/sites/SHMPreCon/" + LIBRARY_NAME + "/" + folderName + "')/Files/add(url='" + safeName + "',overwrite=true)", {
+      method: "POST",
+      headers: { "Accept": "application/json;odata=verbose", "X-RequestDigest": digest, "Content-Length": arrayBuffer.byteLength },
+      credentials: "include",
+      body: arrayBuffer
+    });
+  }
+
+  async function submitForm() {
+    const btn = document.getElementById("submitBtn");
+    btn.disabled = true;
+
+    // Collect damage types
+    const checkedDamage = Array.from(document.querySelectorAll('#damageTypes input:checked')).map(cb => cb.value).join(", ");
+
+    // Collect sig images as data URLs
+    const sig1 = document.getElementById("sigCanvas1").toDataURL();
+    const sig2 = document.getElementById("sigCanvas2").toDataURL();
+
+    const payload = {
+      "Title":            document.getElementById("jobDesc").value    || "(no description)",
+      "Work_x0020_Order": document.getElementById("workOrder").value,
+      "Supplier":         document.getElementById("supplier").value,
+      "Received_x0020_By":document.getElementById("receivedBy").value,
+      "Date_x0020_Received": document.getElementById("dateReceived").value || null,
+      "Qty_x0020_Expected":  parseInt(document.getElementById("qtyExpected").value) || 0,
+      "Qty_x0020_Counted":   parseInt(document.getElementById("qtyCounted").value)  || 0,
+      "Qty_x0020_Notes":     document.getElementById("qtyNotes").value,
+      "Draws_x0020_Match":   document.getElementById("drawMatch").value,
+      "Draws_x0020_Notes":   document.getElementById("drawMatchNotes").value,
+      "Damage_x0020_Found":  document.getElementById("damageCheck").value,
+      "Damage_x0020_Types":  checkedDamage,
+      "Damage_x0020_Notes":  document.getElementById("damageNotes").value,
+      "Disposition":         document.getElementById("dispositionVal").value,
+      "Supplier_x0020_Claim": document.getElementById("notifySupplier").checked,
+      "Disposition_x0020_Notes": document.getElementById("dispositionNotes").value,
+      "General_x0020_Notes": document.getElementById("generalNotes").value,
+      "Inspector_x0020_Name": document.getElementById("sigName1").value,
+      "Lead_x0020_QC_x0020_Name": document.getElementById("sigName2").value
+    };
+
+    showStatus("submitting", "Submitting to SharePoint... please wait.");
+
+    try {
+      const digest = await getRequestDigest();
+
+      // Post list item
+      const listResp = await fetch(SHAREPOINT_SITE + "/_api/web/lists/getbytitle('" + LIST_NAME + "')/items", {
+        method: "POST",
+        headers: {
+          "Accept": "application/json;odata=verbose",
+          "Content-Type": "application/json;odata=verbose",
+          "X-RequestDigest": digest
+        },
+        credentials: "include",
+        body: JSON.stringify({ "__metadata": { "type": "SP.Data.Core_x0020_Receiving_x0020_QCListItem" }, ...payload })
+      });
+
+      if (!listResp.ok) {
+        const err = await listResp.text();
+        throw new Error(err);
+      }
+
+      const listData = await listResp.json();
+      const recordId = listData.d.Id;
+
+      // Upload photos if any
+      if (photoFiles.length > 0) {
+        showStatus("submitting", "Uploading " + photoFiles.length + " photo(s)...");
+        for (const pf of photoFiles) {
+          await uploadPhoto(digest, recordId, pf.file);
+        }
+      }
+
+      showStatus("success", "✓ QC record #" + recordId + " submitted successfully. " + (photoFiles.length > 0 ? photoFiles.length + " photo(s) saved to SharePoint." : "") + " You may print this page for your records.");
+      setTimeout(() => window.print(), 1200);
+
+    } catch (err) {
+      console.error(err);
+      if (err.message === "auth" || (err.message && err.message.includes("401"))) {
+        document.getElementById("authNotice").classList.add("show");
+        showStatus("error", "✗ Sign-in required. See the notice at the top of the form.");
+      } else {
+        showStatus("error", "✗ Submission failed. Check your network connection and try again. If the problem continues, print this page as a PDF and submit manually.");
+      }
+      btn.disabled = false;
+    }
+  }
+</script>
+</body>
+</html>
