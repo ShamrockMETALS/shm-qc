@@ -423,13 +423,16 @@
     const btn = document.getElementById("submitBtn");
     btn.disabled = true;
 
-    // Collect checked damage types
     const checkedDamage = Array.from(document.querySelectorAll("#damageTypes input:checked"))
       .map(cb => cb.value).join(", ");
 
-    // Normalize disposition to list-accepted value
     const rawDisposition = document.getElementById("dispositionVal").value;
     const disposition    = DISPOSITION_MAP[rawDisposition] || rawDisposition;
+
+    const photos = photoFiles.map(f => ({
+      fileName:   f.name.replace(/[^a-zA-Z0-9._-]/g, "_"),
+      fileBase64: f.src.split(",")[1]
+    }));
 
     const payload = {
       Title:                    document.getElementById("jobDesc").value        || "(no description)",
@@ -450,10 +453,11 @@
       Disposition_x0020_Notes:  document.getElementById("dispositionNotes").value,
       General_x0020_Notes:      document.getElementById("generalNotes").value,
       Inspector_x0020_Name:     document.getElementById("sigName1").value,
-      Lead_x0020_QC_x0020_Name: document.getElementById("sigName2").value
+      Lead_x0020_QC_x0020_Name: document.getElementById("sigName2").value,
+      photos:                   photos
     };
 
-    showStatus("submitting", "Submitting QC record… please wait.");
+    showStatus("submitting", "Submitting QC record" + (photos.length > 0 ? " and " + photos.length + " photo(s)" : "") + "… please wait.");
 
     try {
       const response = await fetch(FLOW_URL, {
@@ -462,24 +466,14 @@
         body: JSON.stringify(payload)
       });
 
-      if (!response.ok) {
-        throw new Error("Flow returned " + response.status);
-      }
+      if (!response.ok) throw new Error("Flow returned " + response.status);
 
-      const result    = await response.json();
-      const recordId  = result.recordId || "—";
+      const result   = await response.json();
+      const recordId = result.recordId || "—";
 
-      // Photos: if any were attached, prompt user to upload them manually to the folder
-      // created by the flow (QC-{recordId}) in the QC Photos library.
-      // Automated photo upload via flow is a separate step — see flow documentation.
-      if (photoFiles.length > 0 && recordId !== "—") {
-        showStatus("success",
-          "✓ QC record #" + recordId + " submitted. " +
-          photoFiles.length + " photo(s) staged — upload them to SharePoint → QC Photos → QC-" + recordId + ". Printing in 3 seconds…"
-        );
-      } else {
-        showStatus("success", "✓ QC record #" + recordId + " submitted successfully. Printing in 3 seconds…");
-      }
+      showStatus("success", "✓ QC record #" + recordId + " submitted successfully" +
+        (photos.length > 0 ? " with " + photos.length + " photo(s)" : "") +
+        ". Printing in 3 seconds…");
 
       setTimeout(() => window.print(), 3000);
 
