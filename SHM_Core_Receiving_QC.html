@@ -449,79 +449,55 @@
     const btn = document.getElementById("submitBtn");
     btn.disabled = true;
 
+    const FLOW_URL = "https://defaultc44200619cb743b79a5bb2da06c7b5.6a.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/4b9da4696c3840db9c9e7627c8619314/triggers/manual/paths/invoke?api-version=1";
+
     // Collect damage types
     const checkedDamage = Array.from(document.querySelectorAll('#damageTypes input:checked')).map(cb => cb.value).join(", ");
 
-    // Collect sig images as data URLs
-    const sig1 = document.getElementById("sigCanvas1").toDataURL();
-    const sig2 = document.getElementById("sigCanvas2").toDataURL();
-
     const payload = {
-      "Title":            document.getElementById("jobDesc").value    || "(no description)",
-      "Work_x0020_Order": document.getElementById("workOrder").value,
-      "Supplier":         document.getElementById("supplier").value,
-      "Received_x0020_By":document.getElementById("receivedBy").value,
-      "Date_x0020_Received": document.getElementById("dateReceived").value || null,
-      "Qty_x0020_Expected":  parseInt(document.getElementById("qtyExpected").value) || 0,
-      "Qty_x0020_Counted":   parseInt(document.getElementById("qtyCounted").value)  || 0,
-      "Qty_x0020_Notes":     document.getElementById("qtyNotes").value,
-      "Draws_x0020_Match":   document.getElementById("drawMatch").value,
-      "Draws_x0020_Notes":   document.getElementById("drawMatchNotes").value,
-      "Damage_x0020_Found":  document.getElementById("damageCheck").value,
-      "Damage_x0020_Types":  checkedDamage,
-      "Damage_x0020_Notes":  document.getElementById("damageNotes").value,
-      "Disposition":         document.getElementById("dispositionVal").value,
-      "Supplier_x0020_Claim": document.getElementById("notifySupplier").checked,
-      "Disposition_x0020_Notes": document.getElementById("dispositionNotes").value,
-      "General_x0020_Notes": document.getElementById("generalNotes").value,
-      "Inspector_x0020_Name": document.getElementById("sigName1").value,
-      "Lead_x0020_QC_x0020_Name": document.getElementById("sigName2").value
+      Title:                    document.getElementById("jobDesc").value || "(no description)",
+      Work_x0020_Order:         document.getElementById("workOrder").value,
+      Supplier:                 document.getElementById("supplier").value,
+      Received_x0020_By:        document.getElementById("receivedBy").value,
+      Date_x0020_Received:      document.getElementById("dateReceived").value || null,
+      Qty_x0020_Expected:       parseInt(document.getElementById("qtyExpected").value) || 0,
+      Qty_x0020_Counted:        parseInt(document.getElementById("qtyCounted").value)  || 0,
+      Qty_x0020_Notes:          document.getElementById("qtyNotes").value,
+      Draws_x0020_Match:        document.getElementById("drawMatch").value,
+      Draws_x0020_Notes:        document.getElementById("drawMatchNotes").value,
+      Damage_x0020_Found:       document.getElementById("damageCheck").value,
+      Damage_x0020_Types:       checkedDamage,
+      Damage_x0020_Notes:       document.getElementById("damageNotes").value,
+      Disposition:              document.getElementById("dispositionVal").value,
+      Supplier_x0020_Claim:     document.getElementById("notifySupplier").checked,
+      Disposition_x0020_Notes:  document.getElementById("dispositionNotes").value,
+      General_x0020_Notes:      document.getElementById("generalNotes").value,
+      Inspector_x0020_Name:     document.getElementById("sigName1").value,
+      Lead_x0020_QC_x0020_Name: document.getElementById("sigName2").value
     };
 
     showStatus("submitting", "Submitting to SharePoint... please wait.");
 
     try {
-      const digest = await getRequestDigest();
-
-      // Post list item
-      const listResp = await fetch(SHAREPOINT_SITE + "/_api/web/lists/getbytitle('" + LIST_NAME + "')/items", {
+      const response = await fetch(FLOW_URL, {
         method: "POST",
-        headers: {
-          "Accept": "application/json;odata=verbose",
-          "Content-Type": "application/json;odata=verbose",
-          "X-RequestDigest": digest
-        },
-        credentials: "include",
-        body: JSON.stringify({ "__metadata": { "type": "SP.Data.Core_x0020_Receiving_x0020_QCListItem" }, ...payload })
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
       });
 
-      if (!listResp.ok) {
-        const err = await listResp.text();
-        throw new Error(err);
+      if (!response.ok) {
+        throw new Error("Flow returned " + response.status);
       }
 
-      const listData = await listResp.json();
-      const recordId = listData.d.Id;
+      const result = await response.json();
+      const recordId = result.recordId || "—";
 
-      // Upload photos if any
-      if (photoFiles.length > 0) {
-        showStatus("submitting", "Uploading " + photoFiles.length + " photo(s)...");
-        for (const pf of photoFiles) {
-          await uploadPhoto(digest, recordId, pf.file);
-        }
-      }
-
-      showStatus("success", "✓ QC record #" + recordId + " submitted successfully. " + (photoFiles.length > 0 ? photoFiles.length + " photo(s) saved to SharePoint." : "") + " You may print this page for your records.");
+      showStatus("success", "\u2713 QC record #" + recordId + " submitted successfully. You may print this page for your records.");
       setTimeout(() => window.print(), 1200);
 
     } catch (err) {
       console.error(err);
-      if (err.message === "auth" || (err.message && err.message.includes("401"))) {
-        document.getElementById("authNotice").classList.add("show");
-        showStatus("error", "✗ Sign-in required. See the notice at the top of the form.");
-      } else {
-        showStatus("error", "✗ Submission failed. Check your network connection and try again. If the problem continues, print this page as a PDF and submit manually.");
-      }
+      showStatus("error", "\u2717 Submission failed. Check your network connection and try again. If the problem continues, print this page as a PDF and submit manually.");
       btn.disabled = false;
     }
   }
