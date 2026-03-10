@@ -127,12 +127,6 @@
   </div>
   <div class="accent-bar"></div>
 
-  <!-- AUTH NOTICE -->
-  <div class="auth-notice" id="authNotice">
-    <strong>Sign-in required:</strong> You must be signed into your Microsoft 365 account in this browser to submit to SharePoint.
-    <a href="https://grieder.sharepoint.com" target="_blank" style="color:#7a5e10;font-weight:700;">Sign in here</a>, then return to this form.
-  </div>
-
   <!-- JOB INFORMATION -->
   <div class="section">
     <div class="section-label">Job Information</div>
@@ -209,7 +203,7 @@
         <input type="hidden" id="damageCheck" value="">
         <div class="field">
           <label>Damage Type (select all that apply)</label>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:2px;">
+          <div id="damageTypes" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:2px;">
             <label class="damage-tag"><input type="checkbox" value="Dents/Dings"> Dents / Dings</label>
             <label class="damage-tag"><input type="checkbox" value="Crushed Corners"> Crushed Corners</label>
             <label class="damage-tag"><input type="checkbox" value="Delamination"> Delamination</label>
@@ -406,7 +400,18 @@
   initSigPad("sigCanvas1");
   initSigPad("sigCanvas2");
 
-  // ── SHAREPOINT SUBMIT ────────────────────────────────────────────────────────
+  // ── POWER AUTOMATE SUBMIT ────────────────────────────────────────────────────
+  // Paste your full Power Automate HTTP trigger URL here.
+  // Get it from the flow's "When an HTTP request is received" trigger card → HTTP URL → copy button.
+  const FLOW_URL = "PASTE_YOUR_FLOW_TRIGGER_URL_HERE";
+
+  // Disposition value map — form labels → SharePoint list accepted values
+  const DISPOSITION_MAP = {
+    "Accept":          "ACCEPT",
+    "Reject":          "REJECT",
+    "Hold for Review": "HOLD"
+  };
+
   function showStatus(type, msg) {
     const el = document.getElementById("statusBanner");
     el.className = "status-banner " + type;
@@ -414,52 +419,24 @@
     el.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
-  async function getRequestDigest() {
-    const resp = await fetch(SHAREPOINT_SITE + "/_api/contextinfo", {
-      method: "POST",
-      headers: { "Accept": "application/json;odata=verbose" },
-      credentials: "include"
-    });
-    if (!resp.ok) throw new Error("auth");
-    const data = await resp.json();
-    return data.d.GetContextWebInformation.FormDigestValue;
-  }
-
-  async function uploadPhoto(digest, recordId, file) {
-    const arrayBuffer = await file.arrayBuffer();
-    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-    const folderName = "QC-" + recordId;
-    // Ensure folder exists
-    await fetch(SHAREPOINT_SITE + "/_api/web/lists/getbytitle('" + LIBRARY_NAME + "')/rootfolder/folders", {
-      method: "POST",
-      headers: { "Accept": "application/json;odata=verbose", "Content-Type": "application/json;odata=verbose", "X-RequestDigest": digest },
-      credentials: "include",
-      body: JSON.stringify({ "__metadata": { "type": "SP.Folder" }, "ServerRelativeUrl": "/sites/SHMPreCon/" + LIBRARY_NAME + "/" + folderName })
-    });
-    // Upload file
-    await fetch(SHAREPOINT_SITE + "/_api/web/GetFolderByServerRelativeUrl('/sites/SHMPreCon/" + LIBRARY_NAME + "/" + folderName + "')/Files/add(url='" + safeName + "',overwrite=true)", {
-      method: "POST",
-      headers: { "Accept": "application/json;odata=verbose", "X-RequestDigest": digest, "Content-Length": arrayBuffer.byteLength },
-      credentials: "include",
-      body: arrayBuffer
-    });
-  }
-
   async function submitForm() {
     const btn = document.getElementById("submitBtn");
     btn.disabled = true;
 
-    const FLOW_URL = "https://defaultc44200619cb743b79a5bb2da06c7b5.6a.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/4b9da4696c3840db9c9e7627c8619314/triggers/manual/paths/invoke?api-version=1";
+    // Collect checked damage types
+    const checkedDamage = Array.from(document.querySelectorAll("#damageTypes input:checked"))
+      .map(cb => cb.value).join(", ");
 
-    // Collect damage types
-    const checkedDamage = Array.from(document.querySelectorAll('#damageTypes input:checked')).map(cb => cb.value).join(", ");
+    // Normalize disposition to list-accepted value
+    const rawDisposition = document.getElementById("dispositionVal").value;
+    const disposition    = DISPOSITION_MAP[rawDisposition] || rawDisposition;
 
     const payload = {
-      Title:                    document.getElementById("jobDesc").value || "(no description)",
+      Title:                    document.getElementById("jobDesc").value        || "(no description)",
       Work_x0020_Order:         document.getElementById("workOrder").value,
       Supplier:                 document.getElementById("supplier").value,
       Received_x0020_By:        document.getElementById("receivedBy").value,
-      Date_x0020_Received:      document.getElementById("dateReceived").value || null,
+      Date_x0020_Received:      document.getElementById("dateReceived").value   || null,
       Qty_x0020_Expected:       parseInt(document.getElementById("qtyExpected").value) || 0,
       Qty_x0020_Counted:        parseInt(document.getElementById("qtyCounted").value)  || 0,
       Qty_x0020_Notes:          document.getElementById("qtyNotes").value,
@@ -468,7 +445,7 @@
       Damage_x0020_Found:       document.getElementById("damageCheck").value,
       Damage_x0020_Types:       checkedDamage,
       Damage_x0020_Notes:       document.getElementById("damageNotes").value,
-      Disposition:              document.getElementById("dispositionVal").value,
+      Disposition:              disposition,
       Supplier_x0020_Claim:     document.getElementById("notifySupplier").checked,
       Disposition_x0020_Notes:  document.getElementById("dispositionNotes").value,
       General_x0020_Notes:      document.getElementById("generalNotes").value,
@@ -476,7 +453,7 @@
       Lead_x0020_QC_x0020_Name: document.getElementById("sigName2").value
     };
 
-    showStatus("submitting", "Submitting to SharePoint... please wait.");
+    showStatus("submitting", "Submitting QC record… please wait.");
 
     try {
       const response = await fetch(FLOW_URL, {
@@ -489,15 +466,29 @@
         throw new Error("Flow returned " + response.status);
       }
 
-      const result = await response.json();
-      const recordId = result.recordId || "—";
+      const result    = await response.json();
+      const recordId  = result.recordId || "—";
 
-      showStatus("success", "\u2713 QC record #" + recordId + " submitted successfully. You may print this page for your records.");
-      setTimeout(() => window.print(), 1200);
+      // Photos: if any were attached, prompt user to upload them manually to the folder
+      // created by the flow (QC-{recordId}) in the QC Photos library.
+      // Automated photo upload via flow is a separate step — see flow documentation.
+      if (photoFiles.length > 0 && recordId !== "—") {
+        showStatus("success",
+          "✓ QC record #" + recordId + " submitted. " +
+          photoFiles.length + " photo(s) staged — upload them to SharePoint → QC Photos → QC-" + recordId + ". Printing in 3 seconds…"
+        );
+      } else {
+        showStatus("success", "✓ QC record #" + recordId + " submitted successfully. Printing in 3 seconds…");
+      }
+
+      setTimeout(() => window.print(), 3000);
 
     } catch (err) {
       console.error(err);
-      showStatus("error", "\u2717 Submission failed. Check your network connection and try again. If the problem continues, print this page as a PDF and submit manually.");
+      showStatus("error",
+        "✗ Submission failed. Check your network connection and try again. " +
+        "If the problem persists, print this page as a PDF and submit manually."
+      );
       btn.disabled = false;
     }
   }
