@@ -27,7 +27,12 @@
   .section-label { font-family: "Barlow Condensed", sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--ink); margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
   .section-label::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
   .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .field-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
   .span-2 { grid-column: span 2; }
+  .yn-group { display: flex; gap: 8px; }
+  .yn-btn { flex: 1; padding: 9px 8px; border: 1.5px solid var(--rule); border-radius: var(--radius); background: var(--white); font-family: "Barlow Condensed", sans-serif; font-size: 15px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; cursor: pointer; transition: all 0.15s; color: var(--mid); }
+  .yn-btn.yes-btn:hover, .yn-btn.yes-btn.active { border-color: var(--pass); background: var(--pass-light); color: var(--pass); box-shadow: 0 0 0 2px rgba(26,92,42,0.18); }
+  .yn-btn.no-btn:hover, .yn-btn.no-btn.active { border-color: var(--fail); background: var(--fail-light); color: var(--fail); box-shadow: 0 0 0 2px rgba(192,57,43,0.18); }
   .field { display: flex; flex-direction: column; gap: 5px; }
   .field label { font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--mid); }
   .field input[type="text"], .field input[type="number"], .field input[type="date"], .field textarea {
@@ -130,19 +135,35 @@
   <!-- JOB INFORMATION -->
   <div class="section">
     <div class="section-label">Job Information</div>
-    <div class="field-grid">
-      <div class="field span-2">
+    <div class="field-grid" style="margin-bottom:16px;">
+      <div class="field">
         <label>Job Description</label>
         <input type="text" id="jobDesc" placeholder="e.g. Storefront cladding — Tower 1 Lobby">
       </div>
+      <div class="field">
+        <label>PO Received</label>
+        <input type="hidden" id="poReceived" value="">
+        <div class="yn-group">
+          <button class="yn-btn yes-btn" onclick="toggleYN(this,'poReceived','YES')">&#10003; Yes</button>
+          <button class="yn-btn no-btn"  onclick="toggleYN(this,'poReceived','NO')">&#10007; No</button>
+        </div>
+      </div>
+    </div>
+    <div class="field-grid-3">
       <div class="field">
         <label>Work Order #</label>
         <input type="text" id="workOrder" placeholder="e.g. WO-2026-0412">
       </div>
       <div class="field">
+        <label>Rev #</label>
+        <input type="text" id="revNum" placeholder="e.g. R1">
+      </div>
+      <div class="field">
         <label>Date Received</label>
         <input type="date" id="dateReceived">
       </div>
+    </div>
+    <div class="field-grid" style="margin-top:16px;">
       <div class="field">
         <label>Supplier / Vendor</label>
         <input type="text" id="supplier" placeholder="Supplier name">
@@ -316,6 +337,12 @@
   document.getElementById("dateDisplay").textContent = new Date().toLocaleDateString("en-US", { weekday: "short", year: "numeric", month: "long", day: "numeric" });
   document.getElementById("dateReceived").valueAsDate = new Date();
 
+  function toggleYN(btn, hiddenId, val) {
+    const group = btn.closest(".yn-group");
+    group.querySelectorAll(".yn-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.getElementById(hiddenId).value = val;
+  }
   function togglePF(btn, fieldId, val) {
     btn.closest(".pf-group").querySelectorAll(".pf-btn").forEach(b => b.classList.remove("active"));
     btn.classList.add("active");
@@ -437,6 +464,8 @@
     const payload = {
       Title:                    document.getElementById("jobDesc").value        || "(no description)",
       Work_x0020_Order:         document.getElementById("workOrder").value,
+      Rev_x0020_Number:         document.getElementById("revNum").value,
+      PO_x0020_Received:        document.getElementById("poReceived").value,
       Supplier:                 document.getElementById("supplier").value,
       Received_x0020_By:        document.getElementById("receivedBy").value,
       Date_x0020_Received:      document.getElementById("dateReceived").value   || null,
